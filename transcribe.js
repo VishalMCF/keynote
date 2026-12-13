@@ -29,15 +29,10 @@ function transcriptionMidi(notes,tempo){
  const result=$('#transResult'),save=$('#saveMidi'),meter=$('#transProgress'),cancel=$('#cancelTrans')
  const demo=$('#demoClip'),hear=$('#hearSource'),replay=$('#hearResult')
  let source,clip,worker,recording,generation=0,preview=[],playTimer,url,midi,original=[],edited=[]
- const open=document.createElement('button')
- open.id='transcribeOpen';open.textContent='Transcribe'
- $('#importSong').after(open)
+ const open=$('#transcribeOpen')
  const more=document.createElement('button')
  more.textContent='Transcribe'
  $('#extra').prepend(more)
- const visibility=()=>open.hidden=mode!==10
- new MutationObserver(visibility).observe($('#importSong'),{attributes:true,attributeFilter:['hidden']})
- visibility()
  const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
  function show(){
    $('#extra').hidden=true
@@ -308,5 +303,10 @@ function transcriptionMidi(notes,tempo){
      worker.postMessage(clip)
    }catch{fail()}
  }
- if(location.hash==='#transcribe')show()
+ function openFromLink(){
+   if(!modal.open&&location.hash==='#transcribe')show()
+ }
+ window.addEventListener('hashchange',openFromLink)
+ if(location.pathname.endsWith('/transcribe.html'))show()
+ else openFromLink()
 })()

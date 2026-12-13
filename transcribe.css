@@ -26,3 +26,9 @@
 #transcriber a{color:#6849bd}
 @media(max-width:550px){#transcriber{padding:15px}#transcriber section{padding:12px}#transcribeOpen{padding:9px 12px}#transcriber h2{font-size:25px}}
 #transcriber #saveMidi{color:white}#transcriber #filterQuiet{margin:6px 2px}#transcriber button:disabled{cursor:default}
+.pageTitle{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#transcribeOpen{gap:7px}
+#transcribeOpen:before{content:'♫';font-size:16px;line-height:1}
+#refreshApp{margin:10px auto;padding:12px 20px;border-radius:24px;background:#2c2543;color:white}
+@media(max-width:740px){.pageTitle{gap:9px}#transcribeOpen{font-size:13px;padding:10px}}
+@media(max-width:389px){#transcribeOpen:before{display:none}}

@@ -1,12 +1,13 @@
-// Keep versioned lesson files together. A new version activates once old tabs close.
+// Activate only after the complete offline bundle is ready.
 const prefix='keynote-'+self.registration.scope+'-'
-const cacheName=prefix+'096b5acc4247fddb'
-const assets=['./transcribe.css','./transcribe.js','./pitch-engine.js','./notices.txt','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png',
+const cacheName=prefix+'7a7cec7753ca671c'
+const assets=['./transcribe.html','./transcribe.css','./transcribe.js','./pitch-engine.js','./notices.txt','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png',
  './sidecar.css','./studio.css','./midi.css','./tablet.css','./library.js','./path.js','./courses.js',
  './timing.js','./app.js','./mixer.js','./roll.js','./studio.js','./pitch.js','./microphone.js','./midi.js','./install.js']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(cacheName)
  await cache.addAll(assets.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})))
+ await self.skipWaiting()
 })()))
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
  const all=await caches.keys()
