@@ -1,0 +1,52 @@
+#midiButton,#importSong{background:#ede7ff;color:#5435af;border-radius:16px;padding:9px 12px;font-size:14px;font-weight:bold;white-space:nowrap}
+#midiButton[aria-pressed=true]{background:#cff1df;color:#145e46}
+#midiBox,#midiOptions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:13px}
+#midiBox{background:#ebe6fa;padding:10px 14px;margin-top:10px;border-radius:14px}
+#midiBox select{padding:7px;font-size:13px;max-width:180px}
+#disconnectMidi{margin-left:auto;color:#5734ad}
+#importSong{position:relative;cursor:pointer}
+#importSong input{position:absolute;inset:0;opacity:0;width:100%}
+#importSong:focus-within{outline:2px solid #7155b0}
+.songs #panel{min-height:0;padding:12px 18px}
+.songs #timeline,.songs #art{display:none}
+.songs #copy{display:grid;grid-template-columns:1fr auto;column-gap:8px;align-items:center}
+.songs #panel h2{font-size:24px;letter-spacing:-.8px}
+.songs #panel p{grid-column:1/-1;font-size:13px}
+.songs #copy>.group{grid-column:2;grid-row:1/3}
+.songs #keys{margin-top:0;border-radius:0 0 14px 14px;border-top:0;height:clamp(130px,19vh,210px)}
+#roll{height:clamp(175px,26vh,330px);background:#252332;margin-top:10px;position:relative;overflow:hidden;border-radius:12px 12px 0 0}
+#roll:after{position:absolute;content:'';bottom:0;inset-inline:0;height:3px;background:#ffcf72;box-shadow:0 -2px 12px #f6b95388}
+#lanes,#falling{position:absolute;inset:0}
+#lanes{background-image:linear-gradient(#fff2 1px,transparent 1px);background-size:100% 16%}
+#lanes div,#falling div{position:absolute;transform:translateX(-50%)}
+#lanes div{height:100%}
+.whiteLane{border-right:1px solid #fff1}
+.sharpLane{background:#0806192b}
+#falling{will-change:transform}
+#falling div{display:flex;align-items:end;justify-content:center;border-radius:7px;font-size:13px;font-weight:bold;color:#292039;border:1px solid #ffffff8c;box-shadow:inset 0 -3px #25233220;padding-bottom:3px}
+.lilac{background:linear-gradient(#9572fa,#d2c4ff)}
+.mint{background:linear-gradient(#59cfad,#b0f8ca)}
+.hiddenNotes #falling{visibility:hidden}
+@media(min-width:1031px) and (max-width:1350px){nav button{padding-inline:6px;font-size:12px}.logo{font-size:20px}header>div{padding-inline:1.5%}}
+@media(max-width:1030px){nav .moreBox{grid-column:auto}}
+@media(max-width:740px){
+.songs #copy{display:block}
+.songs #copy>.group{margin-top:8px}
+.songs #panel h2{font-size:21px}
+#falling div{font-size:10px;padding-bottom:0}
+#roll{height:170px}
+#mixToggle{font-size:12px;padding:8px}#midiButton{font-size:12px;padding:8px}.logo{font-size:19px;gap:5px}.logo svg{width:28px}
+}
+@media(max-width:389px){#mixToggle svg{display:none}#mute{padding:2px}}
+.key.midiHeld{background:#72d7af;color:#153d38;box-shadow:inset 0 -5px #379272}
+.midiHeld kbd{color:#174a41;border-color:#379272}
+@media(max-width:740px){
+.songs #midiBox{padding:6px 10px;gap:5px;font-size:12px}
+.songs #midiOptions{gap:5px;font-size:12px}
+.songs #midiOptions select{max-width:39vw;font-size:12px}
+.songs #panel p{margin:0}
+.songs #panel{padding:10px 13px}
+.songs #copy>.group{margin-top:4px}
+.songs:has(#midiBox:not([hidden])) #roll{height:135px}
+}
+@media(min-width:1031px) and (max-width:1150px){nav button{padding-inline:4px;font-size:11px}}

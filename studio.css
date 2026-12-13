@@ -1,0 +1,111 @@
+header>div{max-width:1420px;padding:0 3%;height:68px}
+nav{gap:1px}nav button{padding:10px 12px;font-size:14px;white-space:nowrap}
+.moreBox{position:relative}#extra{position:absolute;right:0;top:110%;background:#fffefa;border:1px solid #ded9ec;border-radius:16px;box-shadow:0 12px 36px #25203020;z-index:5;padding:8px}
+#extra button{width:100%}#extra button:hover{background:#eeeaff}
+main{margin:22px auto}
+#transport,#session,.tempo,#pulses,#courseOptions,#report,.loop{display:flex;align-items:center;gap:10px}
+#transport{margin:16px 0 0;background:#292633;color:white;border-radius:17px;padding:10px 15px;gap:16px;font-size:14px}
+#metro,#pulses b,.tempo button{display:grid;place-items:center;border-radius:50%;width:32px;height:32px;color:#fff;background:#464250}
+#metro{background:#bba5ff;color:#272236}
+#pulses{margin:auto}
+#pulses b{font-variant-numeric:tabular-nums;font-size:13px;transition:background .08s}
+#pulses b:first-child{border:1px solid #dac7ff}
+#pulses .lit{background:#b29aff;color:#181523;box-shadow:0 0 12px #ae93ff66}
+#pulses .lit:first-child{background:#ffda86}
+#bpm{font-size:17px;width:38px;appearance:textfield;color:white;background:none;border:none;text-align:right;font-weight:bold}
+#bpm::-webkit-inner-spin-button{appearance:none}
+.tempo label{color:#d3cede;font-size:12px}
+.tempo button{font-size:19px;width:27px;height:27px}
+#calibrate{font-size:21px;color:white;padding:0}
+.loop{gap:4px}input{accent-color:#9674f2}
+time{font-variant-numeric:tabular-nums}
+#session{margin-top:10px;flex-wrap:wrap;font-size:14px}
+#session:has(#track[hidden]):has(#run[hidden]):has(#feedback:empty):has(#tap[hidden]){display:none}
+#session select,#session button,#report button{border-radius:12px;padding:9px 15px;font-size:14px}
+#run,#report button{background:#704ade;color:white}
+#tap{background:#ffdb8d;touch-action:none;user-select:none}
+#feedback{color:#6647af;font-weight:600}
+#report{margin-top:10px;border-radius:13px;padding:12px;background:#def3ea;flex-wrap:wrap;font-size:13px}
+#report small{font-size:13px}
+#panel,.scales #panel{margin:12px 0 14px;min-height:220px;padding:20px 26px}
+#panel h2{font-size:34px;margin:7px 0}
+#panel p{font-size:15px}
+#sequence{margin:13px 0 16px}
+#sequence span{height:36px}
+#listen{padding:11px 18px}
+#instrument{padding:16px 18px}
+#keys,.scales #keys{height:clamp(165px,23vh,235px);margin-top:12px}
+.scales #rail{top:16px}
+.course #copy{width:100%}
+#timeline{position:relative;margin:14px 0 16px}
+#ruler,#tiles{display:flex}
+#ruler b{width:12.5%;font-size:12px;color:#675890;padding:0 0 5px 5px}
+#ruler b:nth-child(even){opacity:.65}
+#tiles{gap:3px}
+#tiles b{background:#faf8ffcc;border:1px solid #c6baef;border-radius:10px;display:grid;place-items:center;height:42px;font-size:16px;min-width:0}
+#tiles .active{background:#7351dc;color:white;border-color:#5733c1}
+#tiles .rest{background:transparent;border-style:dashed;color:#675890}
+#timeline i{position:absolute;left:0;top:0;height:100%;width:3px;border-radius:3px;background:#f09742;box-shadow:0 0 0 1px #fff7}
+#timeline i:before{content:'';position:absolute;left:-4px;top:-3px;border-top:7px solid #f09742;border-inline:5px solid transparent}
+.blind #sequence,.blind .eyebrow,.blind #timeline,.blind p{visibility:hidden}
+#courseOptions{flex-wrap:wrap}
+@media(max-width:1190px){nav button{font-size:13px;padding:10px 8px}#volume{width:60px}}
+@media(max-width:1030px){header>div{height:auto;flex-wrap:wrap;padding:10px 4%;gap:5px}nav{order:3;width:100%;justify-content:center;flex-wrap:wrap}nav button{padding:8px 10px}main{margin:16px auto}}
+@media(max-width:740px){
+#transport{gap:8px;padding:9px 10px;flex-wrap:wrap;font-size:13px}
+#pulses{gap:6px}#pulses b{width:26px;height:26px}
+#session{gap:6px}#session select,#session button{padding:9px 10px;font-size:13px}
+#panel,.scales #panel{padding:16px 14px}
+#panel h2{font-size:26px;letter-spacing:-1px}
+#panel p{font-size:14px}
+#instrument{padding:13px 8px}
+#tiles b{font-size:12px}
+#courseOptions{gap:6px}
+#courseOptions select{font-size:13px}
+#feedback{font-size:13px}
+}
+@media(max-width:580px){
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+nav button{font-size:11px;padding:8px 4px;justify-content:center}
+nav .moreBox{grid-column:4/6}
+nav #more{width:100%}
+#pulses{order:5;width:100%;justify-content:space-evenly}
+#pulses b{width:21%;border-radius:8px;height:23px}
+.tempo{gap:4px}time{margin-left:auto}
+#transport{margin-top:10px}
+#session:has(#tap:not([hidden])) #feedback{width:100%}
+#keys,.scales #keys{height:158px}
+#courseOptions{order:4;width:100%}
+#session select,#session button{font-size:12px;padding:8px}
+.eyebrow{font-size:11px;letter-spacing:1px}
+}
+@media(max-width:389px){nav{display:flex}nav button{font-size:11px;padding:6px}#transport{gap:5px}.tempo button{width:22px;height:22px}#metro{width:25px;height:25px}}
+.key.held{background:#7351dc;color:white}button:disabled{cursor:default;opacity:.65}
+#daily{margin-top:14px;display:flex;gap:9px;flex-wrap:wrap;align-items:center;font-size:13px}
+#daily button{background:#fffefa;border:1px solid #ddd7ef;border-radius:14px;padding:8px 12px}
+#daily [aria-pressed=true]{background:#e9e2ff;color:#5534ba}
+#metro:before{content:'';display:none}
+@media(min-width:1140px){#pulses:before{content:'4/4';font-size:12px;color:#d3cede;margin-right:6px}}
+@media(max-width:580px){.course #panel{min-height:0}.course #timeline{margin:10px 0}.course #tiles b{height:36px}}
+#mixBox{position:relative;z-index:10}
+#mixToggle{background:#ede7ff;color:#5534ba;padding:9px 12px;border-radius:18px;gap:6px;font-size:14px}
+#mixToggle svg{width:17px;height:17px}
+#mixer{position:absolute;top:calc(100% + 12px);right:0;background:#fffefa;box-shadow:0 14px 38px #20163924;border:1px solid #ded9ec;border-radius:19px;width:min(314px,92vw);padding:20px}
+#mixer h3{margin-bottom:14px}
+#mixer label{display:grid;align-items:center;grid-template-columns:80px 1fr 38px;gap:8px;font-size:14px;font-weight:600;min-height:40px}
+#mixer label:first-of-type{border-bottom:1px solid #e8e4ec;padding-bottom:10px;margin-bottom:8px}
+#mixer input{width:100%;min-width:0;margin:0;accent-color:#7655da}
+#mixer output{text-align:right;font-size:13px;color:#6045b6;font-variant-numeric:tabular-nums}
+header>div>.group{gap:5px}
+#micButton{background:#494454;color:white;border-radius:12px;font-size:13px;padding:8px 12px;white-space:nowrap}
+#micButton:before{content:'';width:7px;height:7px;border-radius:50%;background:#c8b6ff}
+#micButton[aria-pressed=true]{background:#d6f5e8;color:#16563d}
+#micButton[aria-pressed=true]:before{background:#25855c}
+#micPanel{margin-top:9px;padding:10px 15px;background:#eeebfa;border-radius:13px;color:#50466f}
+#micControls{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px;font-size:13px}
+#micNote{font-size:20px;color:#5835bf;width:43px}
+#micLevel{width:80px}#micRange{font-size:13px;padding:6px}
+#micSensitivity{vertical-align:middle;max-width:105px}
+.key.heardKey{background:#76d4b3;color:#1d4339;box-shadow:inset 0 -5px #359276}
+@media(max-width:740px){#micButton{padding:7px;gap:5px}#transport{gap:6px}.loop{gap:0}}
+@media(max-width:410px){.tempo{gap:2px}#transport{gap:4px}.tempo button{width:21px}#bpm{font-size:14px;width:31px}#micButton{font-size:11px;padding:6px}#micButton:before{display:none}}
