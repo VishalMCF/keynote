@@ -28,7 +28,8 @@ function transcriptionMidi(notes,tempo){
  const start=$('#clipStart'),length=$('#clipLength'),speed=$('#clipTempo'),tools=$('#clipTools')
  const result=$('#transResult'),save=$('#saveMidi'),meter=$('#transProgress'),cancel=$('#cancelTrans')
  const demo=$('#demoClip'),hear=$('#hearSource'),replay=$('#hearResult')
- let source,clip,worker,recording,generation=0,preview=[],playTimer,url,midi,original=[],edited=[]
+ let playbackId=0,grandBus
+ let source,clip,worker,recording,generation=0,preview=[],playTimer,url,midi,original=[],edited=[],cleaned=[]
  const open=$('#transcribeOpen')
  const more=document.createElement('button')
  more.textContent='Transcribe'
@@ -43,21 +44,23 @@ function transcriptionMidi(notes,tempo){
  open.onclick=more.onclick=show
  $('#closeTranscribe').onclick=()=>modal.close()
  function stopPreview(){
+   playbackId++
+   grandBus?.disconnect();grandBus=null
    clearTimeout(playTimer)
    for(const node of preview){node.stop();node.disconnect()}
    preview=[]
-   hear.textContent='Play original';replay.textContent='Play MIDI'
+   hear.textContent='Play original';replay.textContent='Play grand piano'
  }
  function clearResult(){
    stopPreview()
    result.hidden=true
    if(url)URL.revokeObjectURL(url)
    url=null;save.removeAttribute('href')
-   edited=[];original=[]
+   edited=[];original=[];cleaned=[]
  }
  function busyUI(active){
    tools.inert=active
-   file.disabled=demo.disabled=active
+   file.disabled=demo.disabled=$('#pianoClip').disabled=active
    record.disabled=active&&!recording
    cancel.hidden=!active
    if(!active)meter.hidden=true
@@ -171,6 +174,32 @@ function transcriptionMidi(notes,tempo){
      if(job===generation){releaseRecording();busyUI(false);status.textContent='Microphone unavailable. Allow access or choose a file.'}
    }
  }
+ $('#pianoClip').onclick=async()=>{
+   const job=++generation
+   stopPreview();busyUI(true)
+   status.textContent='Preparing the two-hand piano example…'
+   try{
+     const notes=[]
+     const add=(pitch,time,duration,v)=>notes.push({pitch,time,duration,v})
+     const bars=[[36,48,55,64,72,76],[33,48,57,64,74,72],[41,48,57,65,69,72],[43,50,55,62,71,74]]
+     bars.forEach(([bass,low,mid,high,first,second],i)=>{
+       const t=i*2+.1
+       add(bass,t,1.8,.55);add(low,t+.5,.8,.45);add(mid,t+.515,.84,.47)
+       add(high,t+.53,.9,.51);add(first,t,.92,.76);add(second,t+1,.9,.82)
+     })
+     const bank=await grand.prepare(notes.map(n=>n.pitch))
+     if(job!==generation)return
+     const offline=new OfflineAudioContext(1,9*22050,22050)
+     for(const n of notes)grand.strike(bank,offline.destination,n.pitch,n.time,n.duration,n.v)
+     const audio=await offline.startRendering()
+     if(job!==generation)return
+     speed.value=120
+     select(audio,'Two hands · Bass, chords and melody')
+   }catch{
+     if(job!==generation)return
+     busyUI(false);status.textContent='Could not load piano samples. Reopen online to retry.'
+   }
+ }
  demo.onclick=()=>{
    const sr=22050,audio=new OfflineAudioContext(1,1,sr).createBuffer(1,6*sr,sr)
    const data=audio.getChannelData(0)
@@ -186,29 +215,35 @@ function transcriptionMidi(notes,tempo){
    speed.value=120
    select(audio,'Sample · C to G and back with a C major chord')
  }
- function playPreview(button){
-   const playing=button.textContent==='Stop'
+ async function playPreview(button){
+   const playing=button.textContent==='Stop'||button.textContent==='Loading piano…'
    stopPreview()
    if(playing)return
    soundReady()
-   const t=ctx.currentTime+.04
+   const request=playbackId
+   let duration=clip.length/22050
    if(button===hear){
      const node=ctx.createBufferSource(),buf=ctx.createBuffer(1,clip.length,22050)
-     buf.copyToChannel(clip,0);node.buffer=buf;node.connect(master);node.start(t)
+     buf.copyToChannel(clip,0);node.buffer=buf;node.connect(master);node.start()
      preview.push(node)
    }else{
-     for(const note of edited){
-       const osc=ctx.createOscillator(),g=ctx.createGain()
-       const at=t+note.startTimeSeconds,end=at+note.durationSeconds
-       osc.type='triangle';osc.frequency.value=440*2**((note.pitchMidi-69)/12)
-       g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(note.amplitude*.32,at+.008)
-       g.gain.exponentialRampToValueAtTime(.0001,end+.06)
-       osc.connect(g).connect(channels.piano)
-       osc.start(at);osc.stop(end+.07);preview.push(osc)
+     button.textContent='Loading piano…'
+     try{
+       const bank=await grand.prepare(edited.map(note=>note.pitchMidi))
+       if(request!==playbackId)return
+       grandBus=grand.bus(channels.piano)
+       const t=ctx.currentTime+.09
+       for(const note of edited){
+         preview.push(grand.strike(bank,grandBus,note.pitchMidi,t+note.startTimeSeconds,note.durationSeconds,note.amplitude))
+         duration=Math.max(duration,note.startTimeSeconds+note.durationSeconds+.9)
+       }
+     }catch(error){
+       if(request===playbackId){stopPreview();status.textContent='Could not load the grand piano. Reopen online and retry.'}
+       return
      }
    }
    button.textContent='Stop'
-   playTimer=setTimeout(stopPreview,clip.length/22.05+200)
+   playTimer=setTimeout(stopPreview,duration*1000+150)
  }
  hear.onclick=()=>playPreview(hear)
  replay.onclick=()=>playPreview(replay)
@@ -235,7 +270,7 @@ function transcriptionMidi(notes,tempo){
        b.textContent=icon;b.title=action?'Adjust by one semitone':'Remove note'
        b.onclick=()=>{
          if(action){n.pitchMidi=clamp(n.pitchMidi+action,21,108);label()}
-         else{edited.splice(edited.indexOf(n),1);row.remove()}
+         else{n.removed=true;edited.splice(edited.indexOf(n),1);row.remove()}
          exportNotes()
        }
        row.append(b)
@@ -245,16 +280,22 @@ function transcriptionMidi(notes,tempo){
    exportNotes()
  }
  function restore(){
-   const peak=original.reduce((v,n)=>Math.max(v,n.amplitude),0)
-   const threshold=$('#filterQuiet').checked?Math.min(.38,peak*.46):0
-   edited=original.filter(n=>n.amplitude>=threshold).map(n=>({...n}))
+   const clean=$('#filterQuiet').checked
+   edited=(clean?cleaned:original).filter(note=>!note.removed)
    renderEditor()
  }
  $('#filterQuiet').onchange=restore
- $('#undoNotes').onclick=restore
+ $('#undoNotes').onclick=()=>{for(const n of [...original,...cleaned]){n.pitchMidi=n.detectedPitch;n.removed=false}restore()}
  $('#practiceResult').onclick=()=>{
    try{
      const arrangement=readMelody(midi.buffer)
+     const beatsPerSecond=+speed.value/60
+     const offset=Math.round(edited[0].startTimeSeconds*beatsPerSecond*2)/2
+     arrangement.performance=edited.map(n=>({
+       pitch:n.pitchMidi,velocity:n.amplitude,at:Math.max(0,n.startTimeSeconds*beatsPerSecond-offset),
+       dur:n.durationSeconds*beatsPerSecond
+     }))
+     arrangement.hint='Listen plays the full transcription. For practice, follow the simplified melody on the keys.'
      modal.close()
      if(mode!==10)tabs[10].click()
      uploaded=arrangement
@@ -295,7 +336,9 @@ function transcriptionMidi(notes,tempo){
          return
        }
        worker.terminate();worker=null;busyUI(false)
-       original=data.notes
+       original=data.notes.map(n=>({...n,detectedPitch:n.pitchMidi}))
+       cleaned=pianoCleanup(original,clip)
+       if(!cleaned.length)$('#filterQuiet').checked=false
        if(!original.length){status.textContent='No clear notes detected. Try a louder solo piano passage.';return}
        result.hidden=false
        restore()

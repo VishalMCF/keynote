@@ -1,7 +1,7 @@
 // Activate only after the complete offline bundle is ready.
 const prefix='keynote-'+self.registration.scope+'-'
-const cacheName=prefix+'7a7cec7753ca671c'
-const assets=['./transcribe.html','./transcribe.css','./transcribe.js','./pitch-engine.js','./notices.txt','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png',
+const cacheName=prefix+'24cc47384b105658'
+const assets=['./cleanup.js','./grand.js','./grand-samples.js','./piano-credits.txt','./transcribe.html','./transcribe.css','./transcribe.js','./pitch-engine.js','./notices.txt','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png',
  './sidecar.css','./studio.css','./midi.css','./tablet.css','./library.js','./path.js','./courses.js',
  './timing.js','./app.js','./mixer.js','./roll.js','./studio.js','./pitch.js','./microphone.js','./midi.js','./install.js']
 self.addEventListener('install',e=>e.waitUntil((async()=>{

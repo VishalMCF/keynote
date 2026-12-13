@@ -107,7 +107,7 @@ main>.row{flex-wrap:wrap}
 <p>Start with a clear solo piano recording. Your audio stays on this device.</p>
 <div class="actions" id="sources">
 <label id="sourceLabel">Choose audio or video<input id="clipFile" type="file" accept="audio/*,video/*"></label>
-<button id="recordClip">Record mic</button><button id="demoClip">Try sample</button></div>
+<button id="recordClip">Record mic</button><button id="demoClip">Scale sample</button><button id="pianoClip">Two-hand sample</button></div>
 <section id="clipTools" hidden>
 <strong id="sourceName"></strong>
 <canvas id="wave" width="1100" height="180" aria-label="Selected audio waveform"></canvas>
@@ -116,15 +116,15 @@ main>.row{flex-wrap:wrap}
 <label>Song BPM <input type="number" id="clipTempo" min="35" max="200" value="90"></label></div>
 <div class="actions"><button id="hearSource">Play original</button><button class="primary" id="convert">Transcribe</button></div>
 </section>
-<p id="transStatus" role="status">Try the sample to hear a scale and a chord.</p>
+<p id="transStatus" role="status">Try the two-hand sample to compare the recording with the transcription.</p>
 <progress hidden id="transProgress" max="1" value="0" aria-label="Transcription progress"></progress>
 <button id="cancelTrans" hidden>Cancel</button>
 <div id="transResult" hidden>
-<label><input type="checkbox" id="filterQuiet" checked> Filter quiet notes before editing</label>
-<div class="actions"><button id="hearResult">Play MIDI</button><a id="saveMidi" download="keynote.mid">Download MIDI</a><button id="practiceResult">Practice in Songs</button></div>
+<label><input type="checkbox" id="filterQuiet" checked> Clean up echoes and overtones</label>
+<div class="actions"><button id="hearResult">Play grand piano</button><a id="saveMidi" download="keynote.mid">Download MIDI</a><button id="practiceResult">Practice in Songs</button></div>
 <details><summary>Edit detected notes</summary><div id="noteTable"></div><button id="undoNotes">Restore original notes</button></details>
-<p>Download keeps simultaneous notes. Songs uses a simplified melody at your chosen BPM.</p>
+<p>Playback and MIDI keep the full pitch range and chords. In Songs, listen to the full part and practice a simplified melody.</p>
 </div>
-<small>Up to 60 seconds per clip. Browser audio support varies. <a href="./notices.txt" target="_blank" rel="noopener">Model and software credits</a></small>
+<small>Up to 60 seconds per clip. Browser audio support varies. <a href="./notices.txt" target="_blank" rel="noopener">Model credits</a> · <a href="./piano-credits.txt" target="_blank" rel="noopener">Piano samples</a></small>
 </dialog>
-<script src="library.js"></script><script src="path.js"></script><script src="courses.js"></script><script src="timing.js"></script><script src="app.js"></script><script src="mixer.js"></script><script src="roll.js"></script><script src="studio.js"></script><script src="pitch.js"></script><script src="microphone.js"></script><script src="midi.js"></script><script src="transcribe.js"></script><script src="install.js"></script></html>
+<script src="library.js"></script><script src="path.js"></script><script src="courses.js"></script><script src="timing.js"></script><script src="app.js"></script><script src="mixer.js"></script><script src="grand.js"></script><script src="roll.js"></script><script src="studio.js"></script><script src="pitch.js"></script><script src="microphone.js"></script><script src="midi.js"></script><script src="cleanup.js"></script><script src="transcribe.js"></script><script src="install.js"></script></html>

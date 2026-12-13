@@ -20,7 +20,7 @@ function readMelody(buffer){
    throw Error('Invalid MIDI timing.')
  }
  if(tag()!=='MThd'||number()!==6||word()>1)throw Error('Choose a standard format 0 or 1 MIDI file.')
- const tracks=word(),ppq=word(),slots=new Map()
+ const tracks=word(),ppq=word(),slots=new Map(),allNotes=[]
  if(!ppq||ppq>=32768)throw Error('Choose a MIDI file with musical beat timing.')
  for(let trackId=0;trackId<tracks;trackId++){
    end=data.byteLength
@@ -50,11 +50,14 @@ function readMelody(buffer){
      if(channel===9||(cmd!==8&&cmd!==9))continue
      const slot=Math.round(ticks*2/ppq),id=channel*128+k
      if(cmd===9&&v){
-       const event={pitch:k,slot}
+       const event={pitch:k,slot,at:ticks/ppq,velocity:v/127}
+       allNotes.push(event)
+       if(allNotes.length>12000)throw Error('Choose a shorter MIDI performance.')
        if(!slots.has(slot)||slots.get(slot).pitch<k)slots.set(slot,event)
        held.set(id,event)
      }else if(held.has(id)){
        held.get(id).end=slot
+       held.get(id).dur=Math.max(.04,ticks/ppq-held.get(id).at)
        held.delete(id)
      }
    }
@@ -85,7 +88,8 @@ function readMelody(buffer){
    append([key],Math.max(.5,(endSlot-note.slot)/2),name(key))
  })
  if(length%4)append([],4-length%4,'Rest')
- return {events,length,title:'Imported melody',hint:'Simplified to the highest new note per eighth beat. Notes fit the two-octave keyboard.'}
+ const performance=allNotes.map(n=>({pitch:n.pitch,velocity:n.velocity,at:Math.max(0,n.at-first/2),dur:Math.min(n.dur??1,32)}))
+ return {events,length,performance,title:'Imported melody',hint:'Listen plays the full piano part. Practice follows the highest new note per eighth beat.'}
 }
 const roll=$('#roll'),falling=$('#falling'),lanes=$('#lanes')
 let rollLesson,rollBlocks=[],uploaded

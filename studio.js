@@ -1,6 +1,7 @@
 const bpm=$('#bpm'),track=$('#track'),run=$('#run'),tap=$('#tap'),feedback=$('#feedback'),report=$('#report')
 const pulses=Array.from($('#pulses').children)
 const tempo=()=>Math.min(200,Math.max(35,Math.round(+bpm.value||60)))
+let songRequest=0
 let session=null,lesson,echoPattern,courseIndex,patternStyle='Block chords',wins=0,winKey='',offset=0
 const rootsByMode={6:0,7:0,8:0}
 const coursesDone={}
@@ -174,8 +175,23 @@ function scoreLearnKey(n){
  else paintLesson()
  feedback.textContent=complete?'Complete':'Good · '+pos+' / '+lesson.events.length
 }
-function courseListen(){
+async function courseListen(){
  if(complete)return chooseLesson((courseIndex+1)%courseLists[mode].length)
+ if(mode===10){
+   stopSession()
+   const request=++songRequest
+   listen.disabled=true
+   listen.textContent='Loading piano…'
+   const performance=lesson.performance||lesson.events.flatMap(e=>e.keys.map(n=>({at:e.at,dur:e.dur*.93,pitch:n+60,velocity:.72})))
+   try{
+     const bank=await grand.prepare(performance.map(n=>n.pitch))
+     if(request!==songRequest)return
+     begin('demo',undefined,{bank,performance})
+   }catch{
+     if(request===songRequest)courseView('Could not load piano samples. Reopen online to refresh the offline files.')
+   }
+   return
+ }
  begin('demo')
 }
 function currentLesson(){
@@ -196,6 +212,7 @@ function lockControls(locked){
  $('#metro').setAttribute('aria-label',locked?'Stop':'Start metronome')
 }
 function stopSession(restore=true){
+ songRequest++
  halt()
  heldNotes.forEach((_,n)=>stopHeld(n))
  const old=session
@@ -307,7 +324,7 @@ function backing(n,time,duration,output){
  g.gain.exponentialRampToValueAtTime(.0001,time+duration)
  osc.connect(g).connect(output);osc.start(time);osc.stop(time+duration)
 }
-function begin(kind,anchor){
+function begin(kind,anchor,song){
  if(busy)return
  stopSession()
  if(!anchor)report.hidden=true
@@ -335,11 +352,20 @@ function begin(kind,anchor){
  const last=pattern.events.at(-1)
  const gap=loop&&(last.hold||offset>.08)?Math.ceil(.55/seconds):0
  // Reserve a release beat for sustained notes and a turnaround for fast subdivisions.
+ let pianoBus
+ const fullLength=song?song.performance.reduce((end,n)=>Math.max(end,n.at+n.dur),pattern.length):pattern.length
  const tail=loop?(gap?.34:-Math.min(.135,seconds*last.dur*.38)):demo||ear?0:.32
  s.loop=loop
- startClock({tempo:rate,anchor,count,beats:pattern.length+tail/seconds,
-   audible:b=>b<0||!muted(b)&&!ear&&(b<pattern.length||b===pattern.length&&(gap||last?.hold)),
+ startClock({tempo:rate,anchor,count,beats:fullLength+(song?.65:tail)/seconds,
+   audible:b=>!song&&(b<0||!muted(b)&&!ear&&(b<pattern.length||b===pattern.length&&(gap||last?.hold))),
    schedule:(beat,when,sec,out,tapOut)=>{
+     if(song){
+       pianoBus??=grand.bus(out)
+       for(const note of song.performance){
+         if(Math.floor(note.at)===beat)grand.strike(song.bank,pianoBus,note.pitch,when+(note.at-beat)*sec,note.dur*sec,note.velocity)
+       }
+       return
+     }
      if(beat<0||beat>=pattern.length)return
      if(pattern.free&&beat%4===0){
        const degree=(courseIndex===2?[1,4,5,1]:[1,5,6,4])[beat/4]

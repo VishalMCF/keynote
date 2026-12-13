@@ -1,0 +1,9 @@
+Salamander Grand Piano by Alexander Holm
+https://sfzlab.github.io/sfz-website/instruments/alexander-holm/salamander-grand-piano/
+Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+The 30 MP3 samples are from https://github.com/Tonejs/audio/tree/master/salamander
+The source MP3s are stored as Base64 in grand-samples.js. Playback trims leading
+silence, interpolates intervening pitches by adjusting playback rate and applies
+gain, filtering and release envelopes in the browser.
