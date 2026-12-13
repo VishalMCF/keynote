@@ -61,7 +61,7 @@ const buttons=shortcuts.map((s,n)=>{
  keys.append(b);return b
 })
 document.onkeydown=e=>{
- if(drawer.open||e.target===bpm)return
+ if(drawer.open||document.querySelector("#transcriber[open]")||e.target===bpm)return
  if(e.code==='Space'&&(!$('#tap').hidden||clock&&(!session||session.kind==='play'))){e.preventDefault();if(!e.repeat)tapBeat();return}
  if(e.metaKey||e.ctrlKey||e.altKey||e.repeat||e.target.tagName==='SELECT')return
  const n=shortcuts.indexOf(e.key.toLowerCase())

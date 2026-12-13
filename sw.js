@@ -1,7 +1,7 @@
 // Keep versioned lesson files together. A new version activates once old tabs close.
 const prefix='keynote-'+self.registration.scope+'-'
-const cacheName=prefix+'2074ffbe397c1912'
-const assets=['./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png',
+const cacheName=prefix+'096b5acc4247fddb'
+const assets=['./transcribe.css','./transcribe.js','./pitch-engine.js','./notices.txt','./index.html','./manifest.webmanifest','./icon-180.png','./icon-192.png','./icon-512.png',
  './sidecar.css','./studio.css','./midi.css','./tablet.css','./library.js','./path.js','./courses.js',
  './timing.js','./app.js','./mixer.js','./roll.js','./studio.js','./pitch.js','./microphone.js','./midi.js','./install.js']
 self.addEventListener('install',e=>e.waitUntil((async()=>{

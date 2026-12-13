@@ -476,4 +476,4 @@ function drawDaily(){
    daily.append(b)
  }
 }
-tabs[location.hash==='#songs'?10:5].click()
+tabs[['#songs','#transcribe'].includes(location.hash)?10:5].click()

@@ -63,7 +63,7 @@ main>.row{flex-wrap:wrap}
 
 }
 @media(max-width:530px){#scaleControls,#scaleControls>div{width:100%;justify-content:center}#scaleControls button{flex:1;justify-content:center}}
-</style><link rel="stylesheet" href="sidecar.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="midi.css"><link rel="stylesheet" href="tablet.css">
+</style><link rel="stylesheet" href="sidecar.css"><link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="midi.css"><link rel="stylesheet" href="tablet.css"><link rel="stylesheet" href="transcribe.css">
 <header><div><div class="logo"><svg viewBox="0 0 40 40"><rect x="1" y="1" width="38" height="38" rx="11" fill="#7957e5" stroke="none"/><path d="M10 11v18m10-18v18m10-18v18" stroke="white" stroke-width="7"/><path d="M15 9v11m10-11v11" stroke="#7957e5" stroke-width="5"/></svg>Keynote</div>
 <nav></nav><div class="group"><button id="midiButton" aria-expanded="false" aria-controls="midiBox" aria-pressed="false">MIDI</button><button id="mute" aria-label="Mute sound"></button><div id="mixBox"><button id="mixToggle" aria-expanded="false" aria-controls="mixer"><svg viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="17" r="2"/></svg>Mixer</button>
 <section id="mixer" hidden aria-label="Sound mixer">
@@ -101,4 +101,30 @@ main>.row{flex-wrap:wrap}
 <section id="panel"><svg id="art" viewBox="0 0 460 300" aria-hidden="true"></svg><div id="copy"><div class="eyebrow"></div><h2></h2><p aria-live="polite"></p><div id="sequence"></div><div id="timeline" hidden><div id="ruler"></div><div id="tiles"></div><i></i></div><div class="group"><button id="listen"></button><button id="restart">Restart</button></div></div></section>
 <section id="instrument"><div class="row"><h3>Keyboard</h3><div class="group"><button class="switch" aria-pressed="true"><i></i>Note names</button><button class="switch" aria-pressed="true"><i></i>Shortcuts</button></div></div><div id="roll" hidden aria-hidden="true"><div id="lanes"></div><div id="falling"></div></div><div id="keys"></div></section></div><footer></footer>
 <div id="installInfo" hidden><span id="offlineState" role="status">Preparing offline lessons…</span><details><summary>Install on iPad</summary>In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown and tap Add. Open Keynote from its icon while online and wait for “Ready offline”. Progress stays on this device.</details></div></main><dialog aria-labelledby="railTitle"></dialog>
-<script src="library.js"></script><script src="path.js"></script><script src="courses.js"></script><script src="timing.js"></script><script src="app.js"></script><script src="mixer.js"></script><script src="roll.js"></script><script src="studio.js"></script><script src="pitch.js"></script><script src="microphone.js"></script><script src="midi.js"></script><script src="install.js"></script></html>
+<dialog id="transcriber" aria-labelledby="transHeading">
+<div class="row"><div class="eyebrow">Basic Pitch · On this device</div><button id="closeTranscribe" aria-label="Close transcription">×</button></div>
+<h2 id="transHeading">Turn audio into MIDI</h2>
+<p>Start with a clear solo piano recording. Your audio stays on this device.</p>
+<div class="actions" id="sources">
+<label id="sourceLabel">Choose audio or video<input id="clipFile" type="file" accept="audio/*,video/*"></label>
+<button id="recordClip">Record mic</button><button id="demoClip">Try sample</button></div>
+<section id="clipTools" hidden>
+<strong id="sourceName"></strong>
+<canvas id="wave" width="1100" height="180" aria-label="Selected audio waveform"></canvas>
+<div class="actions"><label>Start (s) <input id="clipStart" type="number" min="0" step=".1" value="0"></label>
+<label>Length (s) <input id="clipLength" type="number" min=".1" max="60" step=".1" value="30"></label>
+<label>Song BPM <input type="number" id="clipTempo" min="35" max="200" value="90"></label></div>
+<div class="actions"><button id="hearSource">Play original</button><button class="primary" id="convert">Transcribe</button></div>
+</section>
+<p id="transStatus" role="status">Try the sample to hear a scale and a chord.</p>
+<progress hidden id="transProgress" max="1" value="0" aria-label="Transcription progress"></progress>
+<button id="cancelTrans" hidden>Cancel</button>
+<div id="transResult" hidden>
+<label><input type="checkbox" id="filterQuiet" checked> Filter quiet notes before editing</label>
+<div class="actions"><button id="hearResult">Play MIDI</button><a id="saveMidi" download="keynote.mid">Download MIDI</a><button id="practiceResult">Practice in Songs</button></div>
+<details><summary>Edit detected notes</summary><div id="noteTable"></div><button id="undoNotes">Restore original notes</button></details>
+<p>Download keeps simultaneous notes. Songs uses a simplified melody at your chosen BPM.</p>
+</div>
+<small>Up to 60 seconds per clip. Browser audio support varies. <a href="./notices.txt" target="_blank" rel="noopener">Model and software credits</a></small>
+</dialog>
+<script src="library.js"></script><script src="path.js"></script><script src="courses.js"></script><script src="timing.js"></script><script src="app.js"></script><script src="mixer.js"></script><script src="roll.js"></script><script src="studio.js"></script><script src="pitch.js"></script><script src="microphone.js"></script><script src="midi.js"></script><script src="transcribe.js"></script><script src="install.js"></script></html>

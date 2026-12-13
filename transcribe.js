@@ -1,0 +1,312 @@
+// Standard MIDI format 0 with a fixed user-supplied tempo and 480 ticks per beat.
+function transcriptionMidi(notes,tempo){
+ const ticks=t=>Math.max(0,Math.round(t*tempo*8))
+ const us=Math.round(60000000/tempo)
+ const track=[0,255,81,3,us>>16,(us>>8)&255,us&255]
+ const events=[]
+ for(const n of notes){
+   const start=ticks(n.startTimeSeconds)
+   events.push([start,144,n.pitchMidi,Math.max(1,Math.min(127,Math.round(n.amplitude*127)))])
+   events.push([Math.max(start+1,ticks(n.startTimeSeconds+n.durationSeconds)),128,n.pitchMidi,0])
+ }
+ events.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
+ let last=0
+ for(const [time,type,key,value] of events){
+   let delay=time-last
+   const bytes=[delay&127]
+   while(delay>>=7)bytes.unshift((delay&127)|128)
+   track.push(...bytes,type,key,value)
+   last=time
+ }
+ track.push(0,255,47,0)
+ const len=track.length
+ return new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,len>>>24,(len>>>16)&255,(len>>>8)&255,len&255,...track])
+}
+
+;(()=>{
+ const modal=$('#transcriber'),status=$('#transStatus'),file=$('#clipFile'),record=$('#recordClip')
+ const start=$('#clipStart'),length=$('#clipLength'),speed=$('#clipTempo'),tools=$('#clipTools')
+ const result=$('#transResult'),save=$('#saveMidi'),meter=$('#transProgress'),cancel=$('#cancelTrans')
+ const demo=$('#demoClip'),hear=$('#hearSource'),replay=$('#hearResult')
+ let source,clip,worker,recording,generation=0,preview=[],playTimer,url,midi,original=[],edited=[]
+ const open=document.createElement('button')
+ open.id='transcribeOpen';open.textContent='Transcribe'
+ $('#importSong').after(open)
+ const more=document.createElement('button')
+ more.textContent='Transcribe'
+ $('#extra').prepend(more)
+ const visibility=()=>open.hidden=mode!==10
+ new MutationObserver(visibility).observe($('#importSong'),{attributes:true,attributeFilter:['hidden']})
+ visibility()
+ const clamp=(v,min,max)=>Math.min(max,Math.max(min,v))
+ function show(){
+   $('#extra').hidden=true
+   if(busy){stop();render()}
+   stopSession();stopMic()
+   modal.showModal()
+ }
+ open.onclick=more.onclick=show
+ $('#closeTranscribe').onclick=()=>modal.close()
+ function stopPreview(){
+   clearTimeout(playTimer)
+   for(const node of preview){node.stop();node.disconnect()}
+   preview=[]
+   hear.textContent='Play original';replay.textContent='Play MIDI'
+ }
+ function clearResult(){
+   stopPreview()
+   result.hidden=true
+   if(url)URL.revokeObjectURL(url)
+   url=null;save.removeAttribute('href')
+   edited=[];original=[]
+ }
+ function busyUI(active){
+   tools.inert=active
+   file.disabled=demo.disabled=active
+   record.disabled=active&&!recording
+   cancel.hidden=!active
+   if(!active)meter.hidden=true
+ }
+ function releaseRecording(){
+   if(!recording)return
+   clearInterval(recording.timer)
+   recording.stream.getTracks().forEach(track=>track.stop())
+   recording=null
+   record.classList.remove('recording');record.textContent='Record mic'
+ }
+ function abort(){
+   generation++
+   worker?.terminate();worker=null
+   if(recording){
+     recording.rec.onstop=null
+     if(recording.rec.state!=='inactive')recording.rec.stop()
+     releaseRecording()
+   }
+   stopPreview();busyUI(false)
+   status.textContent='Cancelled.'
+ }
+ cancel.onclick=abort
+ modal.onclose=()=>{if(!cancel.hidden)abort();stopPreview()}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&recording)abort()})
+ function select(buffer,title){
+   clearResult()
+   source=buffer
+   start.value=0;start.max=Math.max(0,buffer.duration-.1)
+   length.value=Math.min(60,buffer.duration).toFixed(1)
+   $('#sourceName').textContent=title+' · '+buffer.duration.toFixed(1)+' s'
+   tools.hidden=false;busyUI(false);trim()
+ }
+ function trim(){
+   clearResult()
+   const from=clamp(+start.value,0,Math.max(0,source.duration-.1))
+   const duration=clamp(+length.value||.1,.1,Math.min(source.duration-from,60))
+   start.value=+from.toFixed(2);length.value=+duration.toFixed(2)
+   const sr=source.sampleRate,offset=Math.floor(sr*from)
+   clip=source.getChannelData(0).slice(offset,offset+Math.round(duration*sr))
+   const c=$('#wave').getContext('2d')
+   c.fillStyle='#302943';c.fillRect(0,0,1100,180)
+   c.fillStyle='#b7a6ff'
+   let peak=0
+   for(const v of clip)peak=Math.max(peak,Math.abs(v))
+   for(let x=0;x<550;x++){
+     let max=0
+     for(let i=Math.floor(x*clip.length/550);i<(x+1)*clip.length/550;i++)max=Math.max(max,Math.abs(clip[i]))
+     const h=Math.max(1,78*max/Math.max(.02,peak))
+     c.fillRect(x*2,90-h,1.6,h*2)
+   }
+   status.textContent='Choose a clip and press Transcribe. Set BPM to match the song for practice.'
+ }
+ start.onchange=length.onchange=trim
+ speed.onchange=()=>{speed.value=clamp(Math.round(+speed.value||90),35,200);if(edited.length)exportNotes()}
+ async function decode(blob,title){
+   const job=++generation
+   busyUI(true);clearResult();tools.hidden=true
+   source=clip=null
+   status.textContent='Reading audio on this device…'
+   try{
+     if(blob.size>64*1024*1024)throw Error('large')
+     const audio=await new OfflineAudioContext(1,1,22050).decodeAudioData(await blob.arrayBuffer())
+     if(job!==generation)return
+     if(audio.duration<.1)throw Error('short')
+     const mono=new OfflineAudioContext(1,audio.length,22050)
+     const node=mono.createBufferSource()
+     node.buffer=audio;node.connect(mono.destination);node.start()
+     const buffer=await mono.startRendering()
+     if(job===generation)select(buffer,title)
+   }catch(err){
+     if(job!==generation)return
+     busyUI(false)
+     status.textContent=err.message==='large'?'Choose a file under 64 MB.':'Could not decode the audio. Try a WAV, MP3 or a shorter clip.'
+   }
+ }
+ file.onchange=()=>{
+   const item=file.files[0]
+   file.value=''
+   if(item)decode(item,item.name)
+ }
+ record.onclick=async()=>{
+   if(recording){if(recording.rec.state==='recording')recording.rec.stop();return}
+   const job=++generation
+   stopPreview();busyUI(true)
+   status.textContent='Allow microphone access to record up to 60 seconds.'
+   let stream
+   try{
+     if(!window.MediaRecorder)throw Error()
+     stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
+     if(job!==generation||document.hidden){stream.getTracks().forEach(t=>t.stop());if(job===generation)abort();return}
+     const rec=new MediaRecorder(stream),parts=[],begin=performance.now()
+     rec.ondataavailable=e=>parts.push(e.data)
+     rec.onstop=()=>{
+       if(job!==generation)return
+       releaseRecording()
+       decode(new Blob(parts,{type:rec.mimeType}),'Mic recording')
+     }
+     rec.onerror=()=>{abort();status.textContent='Recording failed. Try choosing an audio file.'}
+     recording={stream,rec}
+     function update(){
+       const t=(performance.now()-begin)/1000
+       status.textContent='Recording · '+Math.floor(t)+' / 60 seconds'
+       if(t>=60&&rec.state==='recording')rec.stop()
+     }
+     rec.start()
+     record.disabled=false;record.textContent='Stop recording';record.classList.add('recording')
+     recording.timer=setInterval(update,200);update()
+   }catch{
+     stream?.getTracks().forEach(t=>t.stop())
+     if(job===generation){releaseRecording();busyUI(false);status.textContent='Microphone unavailable. Allow access or choose a file.'}
+   }
+ }
+ demo.onclick=()=>{
+   const sr=22050,audio=new OfflineAudioContext(1,1,sr).createBuffer(1,6*sr,sr)
+   const data=audio.getChannelData(0)
+   const line=[[60],[62],[64],[65],[67],[65],[64],[62],[60,64,67]]
+   line.forEach((keys,i)=>keys.forEach(key=>{
+     const at=Math.round((.1+i*.5)*sr),dur=i===8?1.5:.46
+     for(let j=0;j<dur*sr;j++){
+       const t=j/sr,phi=2*Math.PI*440*2**((key-69)/12)*t
+       const env=Math.min(1,t*300,(dur-t)*35)*Math.exp(-2.6*t)
+       data[at+j]+=.22*env*(Math.sin(phi)+.38*Math.sin(2*phi)+.12*Math.sin(3*phi))
+     }
+   }))
+   speed.value=120
+   select(audio,'Sample · C to G and back with a C major chord')
+ }
+ function playPreview(button){
+   const playing=button.textContent==='Stop'
+   stopPreview()
+   if(playing)return
+   soundReady()
+   const t=ctx.currentTime+.04
+   if(button===hear){
+     const node=ctx.createBufferSource(),buf=ctx.createBuffer(1,clip.length,22050)
+     buf.copyToChannel(clip,0);node.buffer=buf;node.connect(master);node.start(t)
+     preview.push(node)
+   }else{
+     for(const note of edited){
+       const osc=ctx.createOscillator(),g=ctx.createGain()
+       const at=t+note.startTimeSeconds,end=at+note.durationSeconds
+       osc.type='triangle';osc.frequency.value=440*2**((note.pitchMidi-69)/12)
+       g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(note.amplitude*.32,at+.008)
+       g.gain.exponentialRampToValueAtTime(.0001,end+.06)
+       osc.connect(g).connect(channels.piano)
+       osc.start(at);osc.stop(end+.07);preview.push(osc)
+     }
+   }
+   button.textContent='Stop'
+   playTimer=setTimeout(stopPreview,clip.length/22.05+200)
+ }
+ hear.onclick=()=>playPreview(hear)
+ replay.onclick=()=>playPreview(replay)
+ function exportNotes(){
+   stopPreview()
+   if(url)URL.revokeObjectURL(url)
+   save.hidden=replay.disabled=$('#practiceResult').disabled=!edited.length
+   status.textContent=edited.length+(edited.length===1?' note · ':' notes · ')+(clip.length/22050).toFixed(1)+' seconds. Listen for missed or extra notes.'
+   midi=transcriptionMidi(edited,+speed.value)
+   url=URL.createObjectURL(new Blob([midi],{type:'audio/midi'}))
+   save.href=url
+ }
+ function renderEditor(){
+   const list=$('#noteTable')
+   list.replaceChildren()
+   for(const n of edited){
+     const row=document.createElement('div')
+     const time=document.createElement('span'),pitch=document.createElement('strong')
+     time.textContent=n.startTimeSeconds.toFixed(2)+' s'
+     const label=()=>pitch.textContent=names[n.pitchMidi%12]+(Math.floor(n.pitchMidi/12)-1)
+     label();row.append(time,pitch)
+     for(const [icon,action] of [['−',-1],['+',1],['×',0]]){
+       const b=document.createElement('button')
+       b.textContent=icon;b.title=action?'Adjust by one semitone':'Remove note'
+       b.onclick=()=>{
+         if(action){n.pitchMidi=clamp(n.pitchMidi+action,21,108);label()}
+         else{edited.splice(edited.indexOf(n),1);row.remove()}
+         exportNotes()
+       }
+       row.append(b)
+     }
+     list.append(row)
+   }
+   exportNotes()
+ }
+ function restore(){
+   const peak=original.reduce((v,n)=>Math.max(v,n.amplitude),0)
+   const threshold=$('#filterQuiet').checked?Math.min(.38,peak*.46):0
+   edited=original.filter(n=>n.amplitude>=threshold).map(n=>({...n}))
+   renderEditor()
+ }
+ $('#filterQuiet').onchange=restore
+ $('#undoNotes').onclick=restore
+ $('#practiceResult').onclick=()=>{
+   try{
+     const arrangement=readMelody(midi.buffer)
+     modal.close()
+     if(mode!==10)tabs[10].click()
+     uploaded=arrangement
+     if(songs.length===3)songs.push(['Imported melody'])
+     bpm.value=speed.value
+     chooseLesson(3)
+   }catch(e){status.textContent=e.message}
+ }
+ function loadEngine(){
+   if(window.basicPitchWorker)return Promise.resolve()
+   return new Promise((resolve,reject)=>{
+     const s=document.createElement('script')
+     s.src='./pitch-engine.js';s.onload=resolve;s.onerror=reject
+     document.head.append(s)
+   })
+ }
+ $('#convert').onclick=async()=>{
+   const job=++generation
+   clearResult();busyUI(true)
+   meter.hidden=false;meter.value=0
+   status.textContent='Loading Basic Pitch…'
+   function fail(){
+     if(job!==generation)return
+     abort();status.textContent='Could not run Basic Pitch. Reopen online or try a shorter clip.'
+   }
+   try{
+     await loadEngine()
+     if(job!==generation)return
+     const path=URL.createObjectURL(new Blob([window.basicPitchWorker],{type:'text/javascript'}))
+     try{worker=new Worker(path)}finally{URL.revokeObjectURL(path)}
+     worker.onerror=fail
+     worker.onmessage=({data})=>{
+       if(job!==generation)return
+       if(data.error){console.error(data.error);fail();return}
+       if(data.fraction!==undefined){
+         meter.value=data.fraction
+         status.textContent='Transcribing locally · '+Math.round(data.fraction*100)+'%'
+         return
+       }
+       worker.terminate();worker=null;busyUI(false)
+       original=data.notes
+       if(!original.length){status.textContent='No clear notes detected. Try a louder solo piano passage.';return}
+       result.hidden=false
+       restore()
+     }
+     worker.postMessage(clip)
+   }catch{fail()}
+ }
+ if(location.hash==='#transcribe')show()
+})()

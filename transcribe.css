@@ -1,0 +1,28 @@
+#transcribeOpen{background:#714fda;color:white;padding:10px 16px;border-radius:24px;font-size:14px}
+#transcriber{margin:auto;border-radius:24px;width:min(670px,95vw);height:auto;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:#fffefa;padding:24px;color:#292633;box-shadow:0 20px 80px #160b3433}
+#transcriber h2{font-size:30px;letter-spacing:-1px}
+#transcriber p{font-size:14px}
+#transcriber section{margin:18px 0;padding:16px;background:#f2eefe;border-radius:16px}
+#transcriber button,#sourceLabel,#saveMidi{color:#5637b0;background:#ece6ff;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:11px 14px;font-weight:600;font-size:14px;border-radius:16px;cursor:pointer;text-decoration:none}
+#transcriber .primary,#saveMidi{background:#6947d5;color:white}
+#transcriber #closeTranscribe{border-radius:50%;padding:5px;width:34px;height:34px;font-size:24px}
+#transcriber #recordClip.recording{color:#932939;background:#ffe0dd}
+#transcriber .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:13px}
+#transcriber #sourceLabel{position:relative;overflow:hidden}
+#clipFile{position:absolute;inset:0;opacity:0;width:100%}
+#sourceLabel:focus-within{outline:2px solid #7452df}
+#transcriber label{display:flex;gap:5px;font-size:13px;align-items:center}
+#transcriber input[type=number]{width:76px;padding:7px;border:1px solid #ccc3e2;border-radius:9px;font-size:16px}
+#transcriber #sourceName{overflow-wrap:anywhere}
+#transcriber canvas{display:block;width:100%;height:90px;margin:12px 0;border-radius:10px}
+#transcriber #transStatus{margin:12px 0 6px;color:#523993;font-weight:600}
+#transcriber #transProgress{height:8px;display:block;margin:8px 0}
+#transcriber #noteTable{max-height:180px;overflow:auto;margin-top:6px}
+#noteTable>div{display:grid;grid-template-columns:1fr 1fr 38px 38px 38px;align-items:center;gap:6px;border-bottom:1px solid #e6e1f0;padding:4px}
+#transcriber #noteTable button{padding:6px}
+#transcriber details{margin:12px 0;font-size:14px}
+#transcriber summary{cursor:pointer;font-weight:bold}
+#transcriber small{color:#6e687a;font-size:12px}
+#transcriber a{color:#6849bd}
+@media(max-width:550px){#transcriber{padding:15px}#transcriber section{padding:12px}#transcribeOpen{padding:9px 12px}#transcriber h2{font-size:25px}}
+#transcriber #saveMidi{color:white}#transcriber #filterQuiet{margin:6px 2px}#transcriber button:disabled{cursor:default}
