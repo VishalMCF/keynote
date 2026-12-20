@@ -264,6 +264,12 @@ header>div>.group{gap:5px}
 .songs:has(#midiBox:not([hidden])) #roll{height:135px}
 }
 @media(min-width:1031px) and (max-width:1150px){nav button{padding-inline:4px;font-size:11px}}
+#keys.concert>button,.songs #instrument:has(.concert) .switch{display:none}
+#keys.concert .concertKey{align-items:center;font-size:clamp(9px,1vw,14px);padding-bottom:12px}
+#keys.concert .concertKey.playing{background:#a992ff;color:#211944;box-shadow:inset 0 -5px #7351dc}
+#keys.concert .concertKey.upper.playing{background:#82e6c3;box-shadow:inset 0 -5px #37ac86}
+.songs #instrument:has(.concert) h3{font-size:15px;overflow-wrap:anywhere}
+.songs #instrument:has(.concert) #falling div{font-size:clamp(8px,.9vw,12px);padding-bottom:0;overflow:hidden}
 </style><style>body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #installInfo{display:flex;justify-content:center;gap:15px;align-items:baseline;font-size:13px;flex-wrap:wrap;margin:16px 0;color:#635e70}
 #installInfo details{max-width:430px;line-height:1.6}
@@ -324,7 +330,7 @@ header>div>.group{gap:5px}
 #transcriber h2{font-size:30px;letter-spacing:-1px}
 #transcriber p{font-size:14px}
 #transcriber section{margin:18px 0;padding:16px;background:#f2eefe;border-radius:16px}
-#transcriber button,#sourceLabel,#saveMidi{color:#5637b0;background:#ece6ff;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:11px 14px;font-weight:600;font-size:14px;border-radius:16px;cursor:pointer;text-decoration:none}
+#transcriber button,#sourceLabel,#saveWav,#saveMidi{color:#5637b0;background:#ece6ff;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:11px 14px;font-weight:600;font-size:14px;border-radius:16px;cursor:pointer;text-decoration:none}
 #transcriber .primary,#saveMidi{background:#6947d5;color:white}
 #transcriber #closeTranscribe{border-radius:50%;padding:5px;width:34px;height:34px;font-size:24px}
 #transcriber #recordClip.recording{color:#932939;background:#ffe0dd}
@@ -404,7 +410,7 @@ header>div>.group{gap:5px}
 <div class="actions"><label>Start (s) <input id="clipStart" type="number" min="0" step=".1" value="0"></label>
 <label>Length (s) <input id="clipLength" type="number" min=".1" max="60" step=".1" value="30"></label>
 <label>Song BPM <input type="number" id="clipTempo" min="35" max="200" value="90"></label></div>
-<div class="actions"><button id="hearSource">Play original</button><button class="primary" id="convert">Transcribe</button></div>
+<div class="actions"><button id="hearSource">Play original</button><a id="saveWav" download="keynote-clip.wav">Save WAV</a><button class="primary" id="convert">Transcribe</button></div>
 </section>
 <p id="transStatus" role="status">Try the two-hand sample to compare the recording with the transcription.</p>
 <progress hidden id="transProgress" max="1" value="0" aria-label="Transcription progress"></progress>
@@ -1378,14 +1384,15 @@ function alignRoll(){
  const bounds=keys.getBoundingClientRect()
  const inner=keys.clientWidth
  roll.style.marginInline=keys.clientLeft+'px'
- const positions=buttons.map(b=>{
+ const visibleKeys=playbackView?.keys??buttons
+ const positions=visibleKeys.map(b=>{
    const r=b.getBoundingClientRect()
    return {x:(r.left-bounds.left-keys.clientLeft+r.width/2)/inner*100,w:r.width/inner*100}
  })
  lanes.replaceChildren()
  positions.forEach(({x,w},i)=>{
    const lane=document.createElement('div')
-   lane.className=buttons[i].classList.contains('black')?'sharpLane':'whiteLane'
+   lane.className=visibleKeys[i].classList.contains('black')?'sharpLane':'whiteLane'
    lane.style.left=x+'%';lane.style.width=w+'%'
    lanes.append(lane)
  })
@@ -1395,21 +1402,91 @@ function alignRoll(){
  }
 }
 new ResizeObserver(alignRoll).observe(keys)
+// Listen needs one lane per actual pitch, even for octaves outside the practice keys.
+let playbackView=null
+const pitchLabel=p=>['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'][p%12]+(Math.floor(p/12)-1)
+function showPerformance(notes){
+ const pitches=notes.map(n=>n.pitch)
+ let low=Math.min(103,...pitches)
+ if(name(low).length>1)low--
+ let high=Math.max(low+24,...pitches)
+ if(name(high).length>1)high++
+ const piano=[],changes=[]
+ let whites=0
+ for(let p=low;p<=high;p++){
+   const key=document.createElement('span')
+   const black=name(p).length>1
+   key.className='key concertKey'+(p>=60?' upper':'')+(black?' black':'')
+   key.dataset.pitch=p
+   key.title=pitchLabel(p)
+   if(black)key.dataset.left=whites
+   else whites++
+   const label=document.createElement('b')
+   label.textContent=p%12===0?key.title:''
+   key.append(label)
+   piano.push(key)
+ }
+ for(const key of piano)if(key.dataset.left){
+   key.style.left=100*key.dataset.left/whites+'%'
+   key.style.width=66/whites+'%'
+ }
+ for(const n of notes){
+   changes.push({at:n.at,p:n.pitch,delta:1},{at:n.at+n.dur,p:n.pitch,delta:-1})
+ }
+ changes.sort((a,b)=>a.at-b.at)
+ playbackView={keys:piano,low,notes,changes,next:0,held:new Map(),bar:-1}
+ keys.classList.add('concert')
+ keys.append(...piano)
+ $('#instrument h3').textContent='Now playing'
+ $('#panel p').textContent='Listen shows all sounding notes. Practice returns to the simplified melody.'
+ paintRoll(-.001)
+}
+function hidePerformance(){
+ if(!playbackView)return
+ for(const key of playbackView.keys)key.remove()
+ keys.classList.remove('concert')
+ $('#instrument h3').textContent='Keyboard'
+ playbackView=null
+ rollLesson=null
+}
+function highlightPerformance(beat){
+ const view=playbackView
+ const {held,changes,low}=view
+ const bar=Math.min(Math.ceil(lesson.length/4),Math.floor(beat/4)+1)
+ let changed=bar!==view.bar
+ while(view.next<changes.length&&changes[view.next].at<=beat){
+   const {p,delta}=changes[view.next++]
+   const count=(held.get(p)||0)+delta
+   if(count)held.set(p,count)
+   else held.delete(p)
+   view.keys[p-low].classList.toggle('playing',count>0)
+   changed=true
+ }
+ if(!changed)return
+ view.bar=bar
+ const sounding=[...held.keys()].sort((a,b)=>a-b).map(pitchLabel).join(' · ')
+ $('#panel .eyebrow').textContent='Bar '+bar+' / '+Math.ceil(lesson.length/4)
+ $('#instrument h3').textContent=sounding||'Rest'
+}
 function paintRoll(beat,blind=false){
  roll.classList.toggle('hiddenNotes',blind)
- if(rollLesson!==lesson){
-   rollLesson=lesson;falling.replaceChildren();rollBlocks=[]
-   for(const event of lesson.events)for(const key of event.keys){
+ const source=playbackView??lesson
+ if(rollLesson!==source){
+   rollLesson=source;falling.replaceChildren();rollBlocks=[]
+   const events=playbackView?source.notes:lesson.events
+   for(const event of events)for(const key of playbackView?[event.pitch-source.low]:event.keys){
      const node=document.createElement('div')
-     node.textContent=name(key)
+     node.textContent=playbackView?pitchLabel(event.pitch).replace(/-?\d+$/,''):name(key)
+     if(playbackView)node.dataset.pitch=event.pitch
      node.style.bottom=event.at*16+'%'
      node.style.height='calc('+event.dur*16+'% - 3px)'
-     node.className=key>=7?'mint':'lilac'
+     node.className=(playbackView?event.pitch>=60:key>=7)?'mint':'lilac'
      falling.append(node)
      rollBlocks.push({node,key})
    }
    alignRoll()
  }
+ if(playbackView&&beat>=0)highlightPerformance(beat)
  falling.style.transform='translateY('+beat*16+'%)'
  lanes.style.backgroundPositionY=beat*roll.clientHeight*.16+'px'
 }
@@ -1631,6 +1708,7 @@ function stopSession(restore=true){
  halt()
  heldNotes.forEach((_,n)=>stopHeld(n))
  const old=session
+ hidePerformance()
  session=null
  lockControls(false)
  pulses.forEach(p=>p.classList.remove('lit'))
@@ -1761,6 +1839,7 @@ function begin(kind,anchor,song){
  feedback.textContent=calibration?'Tap Space with 8 clicks':count?'Count in…':'Listen'
  $('#panel').classList.toggle('blind',blind)
  if(blind)lightKeys([])
+ if(song&&pattern.performance)showPerformance(song.performance)
  let previous=-99,lastIndex=-1
  const muted=b=>pattern.silent&&b>=16&&b<32&&!demo
  const loop=kind==='play'&&mode!==1&&$('#loop').checked
@@ -1804,7 +1883,7 @@ function begin(kind,anchor,song){
        if(whole===16&&muted(beat))feedback.textContent='Keep tapping'
        if(whole===32&&pattern.silent)feedback.textContent='Click returns'
      }
-     if(calibration||ear||beat<0||beat>=pattern.length)return
+     if(playbackView||calibration||ear||beat<0||beat>=pattern.length)return
      const index=pattern.events.findIndex(e=>beat>=e.at&&beat<e.at+e.dur)
      if(index<0)return
      if(index!==lastIndex){
@@ -2268,13 +2347,52 @@ function transcriptionMidi(notes,tempo){
  return new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,len>>>24,(len>>>16)&255,(len>>>8)&255,len&255,...track])
 }
 
+// Mono 16-bit PCM at the same sample rate as the selected transcription clip.
+function clipWav(pcm){
+  const bytes=new Uint8Array(44+pcm.length*2),view=new DataView(bytes.buffer)
+  const tag=(i,s)=>bytes.set(new TextEncoder().encode(s),i)
+  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
+  for(const [i,v] of [[4,bytes.length-8],[16,16],[24,22050],[28,44100],[40,bytes.length-44]])view.setUint32(i,v,true)
+  for(const [i,v] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(i,v,true)
+  const peak=pcm.reduce((v,x)=>Math.max(v,Math.abs(x)),1)
+  pcm.forEach((v,i)=>view.setInt16(44+i*2,Math.min(32767,Math.round(32768*v/peak)),true))
+  return bytes
+}
+
 ;(()=>{
  const modal=$('#transcriber'),status=$('#transStatus'),file=$('#clipFile'),record=$('#recordClip')
  const start=$('#clipStart'),length=$('#clipLength'),speed=$('#clipTempo'),tools=$('#clipTools')
  const result=$('#transResult'),save=$('#saveMidi'),meter=$('#transProgress'),cancel=$('#cancelTrans')
  const demo=$('#demoClip'),hear=$('#hearSource'),replay=$('#hearResult')
- let playbackId=0,grandBus
+ const saveWav=$('#saveWav')
+ let playbackId=0,grandBus,wavUrl
+ function releaseWav(){
+   if(wavUrl)URL.revokeObjectURL(wavUrl)
+   wavUrl=null
+   saveWav.removeAttribute('href')
+ }
  let source,clip,worker,recording,generation=0,preview=[],playTimer,url,midi,original=[],edited=[],cleaned=[]
+ const model=$('#transcriptionModel')
+ // Retain edits separately so switching models on the same clip is instant.
+ const comparisons=new Map()
+ if(model)model.onchange=()=>{
+   clearResult(true)
+   const saved=comparisons.get(model.value)
+   if(saved){
+     original=saved.original
+     cleaned=saved.cleaned
+     showNotes()
+   }else{
+     status.textContent=(clip?'Press Transcribe':'Choose a clip and press Transcribe')+' to use '+model.selectedOptions[0].textContent+'.'
+   }
+ }
+ function showNotes(){
+   const local=model?.value==='transkun'
+   $('#filterQuiet').closest('label').hidden=local
+   if(model)save.download='keynote-'+model.value+'.mid'
+   result.hidden=false
+   restore()
+ }
  const open=$('#transcribeOpen')
  const more=document.createElement('button')
  more.textContent='Transcribe'
@@ -2296,7 +2414,8 @@ function transcriptionMidi(notes,tempo){
    preview=[]
    hear.textContent='Play original';replay.textContent='Play grand piano'
  }
- function clearResult(){
+ function clearResult(keepComparisons=false){
+   if(!keepComparisons)comparisons.clear()
    stopPreview()
    result.hidden=true
    if(url)URL.revokeObjectURL(url)
@@ -2304,6 +2423,7 @@ function transcriptionMidi(notes,tempo){
    edited=[];original=[];cleaned=[]
  }
  function busyUI(active){
+   if(model)model.disabled=active
    tools.inert=active
    file.disabled=demo.disabled=$('#pianoClip').disabled=active
    record.disabled=active&&!recording
@@ -2346,6 +2466,10 @@ function transcriptionMidi(notes,tempo){
    start.value=+from.toFixed(2);length.value=+duration.toFixed(2)
    const sr=source.sampleRate,offset=Math.floor(sr*from)
    clip=source.getChannelData(0).slice(offset,offset+Math.round(duration*sr))
+   releaseWav()
+   wavUrl=URL.createObjectURL(new Blob([clipWav(clip)],{type:'audio/wav'}))
+   saveWav.href=wavUrl
+   saveWav.download='keynote-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.wav'
    const c=$('#wave').getContext('2d')
    c.fillStyle='#302943';c.fillRect(0,0,1100,180)
    c.fillStyle='#b7a6ff'
@@ -2357,13 +2481,14 @@ function transcriptionMidi(notes,tempo){
      const h=Math.max(1,78*max/Math.max(.02,peak))
      c.fillRect(x*2,90-h,1.6,h*2)
    }
-   status.textContent='Choose a clip and press Transcribe. Set BPM to match the song for practice.'
+   status.textContent='Save WAV to share the selected audio, or press Transcribe to create MIDI.'
  }
  start.onchange=length.onchange=trim
  speed.onchange=()=>{speed.value=clamp(Math.round(+speed.value||90),35,200);if(edited.length)exportNotes()}
  async function decode(blob,title){
    const job=++generation
    busyUI(true);clearResult();tools.hidden=true
+   releaseWav()
    source=clip=null
    status.textContent='Reading audio on this device…'
    try{
@@ -2559,14 +2684,39 @@ function transcriptionMidi(notes,tempo){
  }
  $('#convert').onclick=async()=>{
    const job=++generation
-   clearResult();busyUI(true)
-   meter.hidden=false;meter.value=0
-   status.textContent='Loading Basic Pitch…'
+   clearResult(true);busyUI(true)
+   if(model)comparisons.delete(model.value)
+   meter.hidden=false
+   const local=model?.value==='transkun'
+   meter.value=0
+   if(local)meter.removeAttribute('value')
+   status.textContent=local?'Transcribing with Transkun V2 on this Mac…':'Loading Basic Pitch…'
+   function finish(notes){
+     if(job!==generation)return
+     worker.terminate();worker=null;busyUI(false)
+     original=notes.map(n=>({...n,detectedPitch:n.pitchMidi}))
+     cleaned=local?original:pianoCleanup(original,clip)
+     if(!cleaned.length&&!local)$('#filterQuiet').checked=false
+     if(!original.length){status.textContent='No clear notes detected. Try a louder solo piano passage.';return}
+     if(model)comparisons.set(model.value,{original,cleaned})
+     showNotes()
+   }
    function fail(){
      if(job!==generation)return
-     abort();status.textContent='Could not run Basic Pitch. Reopen online or try a shorter clip.'
+     abort();status.textContent=local?'Transkun V2 failed. Check the Mac server or try a shorter clip.':'Could not run Basic Pitch. Reopen online or try a shorter clip.'
    }
    try{
+     if(local){
+       const controller=new AbortController()
+       worker={terminate:()=>controller.abort()}
+       const response=await fetch('/api/transkun',{
+         method:'POST',signal:controller.signal,
+         headers:{'Content-Type':'application/octet-stream'},body:clip
+       })
+       if(!response.ok)throw Error(response.status)
+       finish(await response.json())
+       return
+     }
      await loadEngine()
      if(job!==generation)return
      const path=URL.createObjectURL(new Blob([window.basicPitchWorker],{type:'text/javascript'}))
@@ -2580,13 +2730,7 @@ function transcriptionMidi(notes,tempo){
          status.textContent='Transcribing locally · '+Math.round(data.fraction*100)+'%'
          return
        }
-       worker.terminate();worker=null;busyUI(false)
-       original=data.notes.map(n=>({...n,detectedPitch:n.pitchMidi}))
-       cleaned=pianoCleanup(original,clip)
-       if(!cleaned.length)$('#filterQuiet').checked=false
-       if(!original.length){status.textContent='No clear notes detected. Try a louder solo piano passage.';return}
-       result.hidden=false
-       restore()
+       finish(data.notes)
      }
      worker.postMessage(clip)
    }catch{fail()}

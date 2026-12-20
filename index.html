@@ -114,7 +114,7 @@ main>.row{flex-wrap:wrap}
 <div class="actions"><label>Start (s) <input id="clipStart" type="number" min="0" step=".1" value="0"></label>
 <label>Length (s) <input id="clipLength" type="number" min=".1" max="60" step=".1" value="30"></label>
 <label>Song BPM <input type="number" id="clipTempo" min="35" max="200" value="90"></label></div>
-<div class="actions"><button id="hearSource">Play original</button><button class="primary" id="convert">Transcribe</button></div>
+<div class="actions"><button id="hearSource">Play original</button><a id="saveWav" download="keynote-clip.wav">Save WAV</a><button class="primary" id="convert">Transcribe</button></div>
 </section>
 <p id="transStatus" role="status">Try the two-hand sample to compare the recording with the transcription.</p>
 <progress hidden id="transProgress" max="1" value="0" aria-label="Transcription progress"></progress>

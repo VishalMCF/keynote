@@ -50,3 +50,9 @@
 .songs:has(#midiBox:not([hidden])) #roll{height:135px}
 }
 @media(min-width:1031px) and (max-width:1150px){nav button{padding-inline:4px;font-size:11px}}
+#keys.concert>button,.songs #instrument:has(.concert) .switch{display:none}
+#keys.concert .concertKey{align-items:center;font-size:clamp(9px,1vw,14px);padding-bottom:12px}
+#keys.concert .concertKey.playing{background:#a992ff;color:#211944;box-shadow:inset 0 -5px #7351dc}
+#keys.concert .concertKey.upper.playing{background:#82e6c3;box-shadow:inset 0 -5px #37ac86}
+.songs #instrument:has(.concert) h3{font-size:15px;overflow-wrap:anywhere}
+.songs #instrument:has(.concert) #falling div{font-size:clamp(8px,.9vw,12px);padding-bottom:0;overflow:hidden}

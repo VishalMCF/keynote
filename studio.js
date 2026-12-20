@@ -216,6 +216,7 @@ function stopSession(restore=true){
  halt()
  heldNotes.forEach((_,n)=>stopHeld(n))
  const old=session
+ hidePerformance()
  session=null
  lockControls(false)
  pulses.forEach(p=>p.classList.remove('lit'))
@@ -346,6 +347,7 @@ function begin(kind,anchor,song){
  feedback.textContent=calibration?'Tap Space with 8 clicks':count?'Count in…':'Listen'
  $('#panel').classList.toggle('blind',blind)
  if(blind)lightKeys([])
+ if(song&&pattern.performance)showPerformance(song.performance)
  let previous=-99,lastIndex=-1
  const muted=b=>pattern.silent&&b>=16&&b<32&&!demo
  const loop=kind==='play'&&mode!==1&&$('#loop').checked
@@ -389,7 +391,7 @@ function begin(kind,anchor,song){
        if(whole===16&&muted(beat))feedback.textContent='Keep tapping'
        if(whole===32&&pattern.silent)feedback.textContent='Click returns'
      }
-     if(calibration||ear||beat<0||beat>=pattern.length)return
+     if(playbackView||calibration||ear||beat<0||beat>=pattern.length)return
      const index=pattern.events.findIndex(e=>beat>=e.at&&beat<e.at+e.dur)
      if(index<0)return
      if(index!==lastIndex){

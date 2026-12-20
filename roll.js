@@ -123,14 +123,15 @@ function alignRoll(){
  const bounds=keys.getBoundingClientRect()
  const inner=keys.clientWidth
  roll.style.marginInline=keys.clientLeft+'px'
- const positions=buttons.map(b=>{
+ const visibleKeys=playbackView?.keys??buttons
+ const positions=visibleKeys.map(b=>{
    const r=b.getBoundingClientRect()
    return {x:(r.left-bounds.left-keys.clientLeft+r.width/2)/inner*100,w:r.width/inner*100}
  })
  lanes.replaceChildren()
  positions.forEach(({x,w},i)=>{
    const lane=document.createElement('div')
-   lane.className=buttons[i].classList.contains('black')?'sharpLane':'whiteLane'
+   lane.className=visibleKeys[i].classList.contains('black')?'sharpLane':'whiteLane'
    lane.style.left=x+'%';lane.style.width=w+'%'
    lanes.append(lane)
  })
@@ -140,21 +141,91 @@ function alignRoll(){
  }
 }
 new ResizeObserver(alignRoll).observe(keys)
+// Listen needs one lane per actual pitch, even for octaves outside the practice keys.
+let playbackView=null
+const pitchLabel=p=>['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'][p%12]+(Math.floor(p/12)-1)
+function showPerformance(notes){
+ const pitches=notes.map(n=>n.pitch)
+ let low=Math.min(103,...pitches)
+ if(name(low).length>1)low--
+ let high=Math.max(low+24,...pitches)
+ if(name(high).length>1)high++
+ const piano=[],changes=[]
+ let whites=0
+ for(let p=low;p<=high;p++){
+   const key=document.createElement('span')
+   const black=name(p).length>1
+   key.className='key concertKey'+(p>=60?' upper':'')+(black?' black':'')
+   key.dataset.pitch=p
+   key.title=pitchLabel(p)
+   if(black)key.dataset.left=whites
+   else whites++
+   const label=document.createElement('b')
+   label.textContent=p%12===0?key.title:''
+   key.append(label)
+   piano.push(key)
+ }
+ for(const key of piano)if(key.dataset.left){
+   key.style.left=100*key.dataset.left/whites+'%'
+   key.style.width=66/whites+'%'
+ }
+ for(const n of notes){
+   changes.push({at:n.at,p:n.pitch,delta:1},{at:n.at+n.dur,p:n.pitch,delta:-1})
+ }
+ changes.sort((a,b)=>a.at-b.at)
+ playbackView={keys:piano,low,notes,changes,next:0,held:new Map(),bar:-1}
+ keys.classList.add('concert')
+ keys.append(...piano)
+ $('#instrument h3').textContent='Now playing'
+ $('#panel p').textContent='Listen shows all sounding notes. Practice returns to the simplified melody.'
+ paintRoll(-.001)
+}
+function hidePerformance(){
+ if(!playbackView)return
+ for(const key of playbackView.keys)key.remove()
+ keys.classList.remove('concert')
+ $('#instrument h3').textContent='Keyboard'
+ playbackView=null
+ rollLesson=null
+}
+function highlightPerformance(beat){
+ const view=playbackView
+ const {held,changes,low}=view
+ const bar=Math.min(Math.ceil(lesson.length/4),Math.floor(beat/4)+1)
+ let changed=bar!==view.bar
+ while(view.next<changes.length&&changes[view.next].at<=beat){
+   const {p,delta}=changes[view.next++]
+   const count=(held.get(p)||0)+delta
+   if(count)held.set(p,count)
+   else held.delete(p)
+   view.keys[p-low].classList.toggle('playing',count>0)
+   changed=true
+ }
+ if(!changed)return
+ view.bar=bar
+ const sounding=[...held.keys()].sort((a,b)=>a-b).map(pitchLabel).join(' · ')
+ $('#panel .eyebrow').textContent='Bar '+bar+' / '+Math.ceil(lesson.length/4)
+ $('#instrument h3').textContent=sounding||'Rest'
+}
 function paintRoll(beat,blind=false){
  roll.classList.toggle('hiddenNotes',blind)
- if(rollLesson!==lesson){
-   rollLesson=lesson;falling.replaceChildren();rollBlocks=[]
-   for(const event of lesson.events)for(const key of event.keys){
+ const source=playbackView??lesson
+ if(rollLesson!==source){
+   rollLesson=source;falling.replaceChildren();rollBlocks=[]
+   const events=playbackView?source.notes:lesson.events
+   for(const event of events)for(const key of playbackView?[event.pitch-source.low]:event.keys){
      const node=document.createElement('div')
-     node.textContent=name(key)
+     node.textContent=playbackView?pitchLabel(event.pitch).replace(/-?\d+$/,''):name(key)
+     if(playbackView)node.dataset.pitch=event.pitch
      node.style.bottom=event.at*16+'%'
      node.style.height='calc('+event.dur*16+'% - 3px)'
-     node.className=key>=7?'mint':'lilac'
+     node.className=(playbackView?event.pitch>=60:key>=7)?'mint':'lilac'
      falling.append(node)
      rollBlocks.push({node,key})
    }
    alignRoll()
  }
+ if(playbackView&&beat>=0)highlightPerformance(beat)
  falling.style.transform='translateY('+beat*16+'%)'
  lanes.style.backgroundPositionY=beat*roll.clientHeight*.16+'px'
 }

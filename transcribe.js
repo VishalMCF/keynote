@@ -23,13 +23,52 @@ function transcriptionMidi(notes,tempo){
  return new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,77,84,114,107,len>>>24,(len>>>16)&255,(len>>>8)&255,len&255,...track])
 }
 
+// Mono 16-bit PCM at the same sample rate as the selected transcription clip.
+function clipWav(pcm){
+  const bytes=new Uint8Array(44+pcm.length*2),view=new DataView(bytes.buffer)
+  const tag=(i,s)=>bytes.set(new TextEncoder().encode(s),i)
+  tag(0,'RIFF');tag(8,'WAVEfmt ');tag(36,'data')
+  for(const [i,v] of [[4,bytes.length-8],[16,16],[24,22050],[28,44100],[40,bytes.length-44]])view.setUint32(i,v,true)
+  for(const [i,v] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(i,v,true)
+  const peak=pcm.reduce((v,x)=>Math.max(v,Math.abs(x)),1)
+  pcm.forEach((v,i)=>view.setInt16(44+i*2,Math.min(32767,Math.round(32768*v/peak)),true))
+  return bytes
+}
+
 ;(()=>{
  const modal=$('#transcriber'),status=$('#transStatus'),file=$('#clipFile'),record=$('#recordClip')
  const start=$('#clipStart'),length=$('#clipLength'),speed=$('#clipTempo'),tools=$('#clipTools')
  const result=$('#transResult'),save=$('#saveMidi'),meter=$('#transProgress'),cancel=$('#cancelTrans')
  const demo=$('#demoClip'),hear=$('#hearSource'),replay=$('#hearResult')
- let playbackId=0,grandBus
+ const saveWav=$('#saveWav')
+ let playbackId=0,grandBus,wavUrl
+ function releaseWav(){
+   if(wavUrl)URL.revokeObjectURL(wavUrl)
+   wavUrl=null
+   saveWav.removeAttribute('href')
+ }
  let source,clip,worker,recording,generation=0,preview=[],playTimer,url,midi,original=[],edited=[],cleaned=[]
+ const model=$('#transcriptionModel')
+ // Retain edits separately so switching models on the same clip is instant.
+ const comparisons=new Map()
+ if(model)model.onchange=()=>{
+   clearResult(true)
+   const saved=comparisons.get(model.value)
+   if(saved){
+     original=saved.original
+     cleaned=saved.cleaned
+     showNotes()
+   }else{
+     status.textContent=(clip?'Press Transcribe':'Choose a clip and press Transcribe')+' to use '+model.selectedOptions[0].textContent+'.'
+   }
+ }
+ function showNotes(){
+   const local=model?.value==='transkun'
+   $('#filterQuiet').closest('label').hidden=local
+   if(model)save.download='keynote-'+model.value+'.mid'
+   result.hidden=false
+   restore()
+ }
  const open=$('#transcribeOpen')
  const more=document.createElement('button')
  more.textContent='Transcribe'
@@ -51,7 +90,8 @@ function transcriptionMidi(notes,tempo){
    preview=[]
    hear.textContent='Play original';replay.textContent='Play grand piano'
  }
- function clearResult(){
+ function clearResult(keepComparisons=false){
+   if(!keepComparisons)comparisons.clear()
    stopPreview()
    result.hidden=true
    if(url)URL.revokeObjectURL(url)
@@ -59,6 +99,7 @@ function transcriptionMidi(notes,tempo){
    edited=[];original=[];cleaned=[]
  }
  function busyUI(active){
+   if(model)model.disabled=active
    tools.inert=active
    file.disabled=demo.disabled=$('#pianoClip').disabled=active
    record.disabled=active&&!recording
@@ -101,6 +142,10 @@ function transcriptionMidi(notes,tempo){
    start.value=+from.toFixed(2);length.value=+duration.toFixed(2)
    const sr=source.sampleRate,offset=Math.floor(sr*from)
    clip=source.getChannelData(0).slice(offset,offset+Math.round(duration*sr))
+   releaseWav()
+   wavUrl=URL.createObjectURL(new Blob([clipWav(clip)],{type:'audio/wav'}))
+   saveWav.href=wavUrl
+   saveWav.download='keynote-'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.wav'
    const c=$('#wave').getContext('2d')
    c.fillStyle='#302943';c.fillRect(0,0,1100,180)
    c.fillStyle='#b7a6ff'
@@ -112,13 +157,14 @@ function transcriptionMidi(notes,tempo){
      const h=Math.max(1,78*max/Math.max(.02,peak))
      c.fillRect(x*2,90-h,1.6,h*2)
    }
-   status.textContent='Choose a clip and press Transcribe. Set BPM to match the song for practice.'
+   status.textContent='Save WAV to share the selected audio, or press Transcribe to create MIDI.'
  }
  start.onchange=length.onchange=trim
  speed.onchange=()=>{speed.value=clamp(Math.round(+speed.value||90),35,200);if(edited.length)exportNotes()}
  async function decode(blob,title){
    const job=++generation
    busyUI(true);clearResult();tools.hidden=true
+   releaseWav()
    source=clip=null
    status.textContent='Reading audio on this device…'
    try{
@@ -314,14 +360,39 @@ function transcriptionMidi(notes,tempo){
  }
  $('#convert').onclick=async()=>{
    const job=++generation
-   clearResult();busyUI(true)
-   meter.hidden=false;meter.value=0
-   status.textContent='Loading Basic Pitch…'
+   clearResult(true);busyUI(true)
+   if(model)comparisons.delete(model.value)
+   meter.hidden=false
+   const local=model?.value==='transkun'
+   meter.value=0
+   if(local)meter.removeAttribute('value')
+   status.textContent=local?'Transcribing with Transkun V2 on this Mac…':'Loading Basic Pitch…'
+   function finish(notes){
+     if(job!==generation)return
+     worker.terminate();worker=null;busyUI(false)
+     original=notes.map(n=>({...n,detectedPitch:n.pitchMidi}))
+     cleaned=local?original:pianoCleanup(original,clip)
+     if(!cleaned.length&&!local)$('#filterQuiet').checked=false
+     if(!original.length){status.textContent='No clear notes detected. Try a louder solo piano passage.';return}
+     if(model)comparisons.set(model.value,{original,cleaned})
+     showNotes()
+   }
    function fail(){
      if(job!==generation)return
-     abort();status.textContent='Could not run Basic Pitch. Reopen online or try a shorter clip.'
+     abort();status.textContent=local?'Transkun V2 failed. Check the Mac server or try a shorter clip.':'Could not run Basic Pitch. Reopen online or try a shorter clip.'
    }
    try{
+     if(local){
+       const controller=new AbortController()
+       worker={terminate:()=>controller.abort()}
+       const response=await fetch('/api/transkun',{
+         method:'POST',signal:controller.signal,
+         headers:{'Content-Type':'application/octet-stream'},body:clip
+       })
+       if(!response.ok)throw Error(response.status)
+       finish(await response.json())
+       return
+     }
      await loadEngine()
      if(job!==generation)return
      const path=URL.createObjectURL(new Blob([window.basicPitchWorker],{type:'text/javascript'}))
@@ -335,13 +406,7 @@ function transcriptionMidi(notes,tempo){
          status.textContent='Transcribing locally · '+Math.round(data.fraction*100)+'%'
          return
        }
-       worker.terminate();worker=null;busyUI(false)
-       original=data.notes.map(n=>({...n,detectedPitch:n.pitchMidi}))
-       cleaned=pianoCleanup(original,clip)
-       if(!cleaned.length)$('#filterQuiet').checked=false
-       if(!original.length){status.textContent='No clear notes detected. Try a louder solo piano passage.';return}
-       result.hidden=false
-       restore()
+       finish(data.notes)
      }
      worker.postMessage(clip)
    }catch{fail()}

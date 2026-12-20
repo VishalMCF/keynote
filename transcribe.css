@@ -3,7 +3,7 @@
 #transcriber h2{font-size:30px;letter-spacing:-1px}
 #transcriber p{font-size:14px}
 #transcriber section{margin:18px 0;padding:16px;background:#f2eefe;border-radius:16px}
-#transcriber button,#sourceLabel,#saveMidi{color:#5637b0;background:#ece6ff;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:11px 14px;font-weight:600;font-size:14px;border-radius:16px;cursor:pointer;text-decoration:none}
+#transcriber button,#sourceLabel,#saveWav,#saveMidi{color:#5637b0;background:#ece6ff;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:11px 14px;font-weight:600;font-size:14px;border-radius:16px;cursor:pointer;text-decoration:none}
 #transcriber .primary,#saveMidi{background:#6947d5;color:white}
 #transcriber #closeTranscribe{border-radius:50%;padding:5px;width:34px;height:34px;font-size:24px}
 #transcriber #recordClip.recording{color:#932939;background:#ffe0dd}
